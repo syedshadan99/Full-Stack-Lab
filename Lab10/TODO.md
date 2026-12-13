@@ -31,7 +31,7 @@ npm install
 In PostgreSQL, create the database:
 
 ```sql
-CREATE DATABASE shopora_lab10;
+CREATE DATABASE shopora;
 ```
 
 In PowerShell, copy `.env.example` to `.env` and replace `replace_me` with your local PostgreSQL password. Keep `.env` private; it is ignored by Git. Then initialize the database and start the app:
