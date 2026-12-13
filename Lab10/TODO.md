@@ -1,10 +1,10 @@
-# Lab 10: PostgreSQL implementation plan
+# Lab 10: NestJS and PostgreSQL implementation plan
 
 All work in this plan applies only to `Lab10/Ecommerce`. The original `Lab3/Ecommerce` project is kept unchanged.
 
 ## Set up now
 
-- Add a Node.js/Express server so the static storefront can communicate with PostgreSQL through an API.
+- Add a NestJS server so the static storefront can communicate with PostgreSQL through an API.
 - Define PostgreSQL tables for users, products, cart items, orders, order items, and reviews.
 - Seed the six sample storefront products.
 - Add database initialization, a connection health endpoint, and product list/create API endpoints.
