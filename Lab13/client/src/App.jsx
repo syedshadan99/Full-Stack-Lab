@@ -25,11 +25,19 @@ function readSavedCart() {
   }
 }
 
+function readSavedUser() {
+  try {
+    return JSON.parse(localStorage.getItem('shopora-user') || 'null');
+  } catch {
+    return null;
+  }
+}
+
 function formatPrice(price) {
   return `Rs. ${Number(price).toLocaleString('en-PK')}`;
 }
 
-function Navbar({ cartCount }) {
+function Navbar({ cartCount, user, onLogout }) {
   return (
     <nav className="navbar navbar-expand-lg navbar-dark navbar-shop sticky-top">
       <div className="container">
@@ -47,8 +55,17 @@ function Navbar({ cartCount }) {
           <a className="nav-link" href="#cart">
             Cart <span className="badge bg-warning text-dark">{cartCount}</span>
           </a>
-          <a className="nav-link ms-lg-3" href="login.html">Login</a>
-          <a className="nav-link ms-lg-3" href="signup.html">Sign up</a>
+          {user ? (
+            <>
+              <span className="nav-link ms-lg-3 text-light">Hi, {user.fullName}</span>
+              <button type="button" className="btn btn-sm btn-outline-light ms-lg-2" onClick={onLogout}>Logout</button>
+            </>
+          ) : (
+            <>
+              <a className="nav-link ms-lg-3" href="login.html">Login</a>
+              <a className="nav-link ms-lg-3" href="signup.html">Sign up</a>
+            </>
+          )}
         </div>
       </div>
     </nav>
@@ -253,6 +270,7 @@ function ReviewSection({ reviews, onAddReview }) {
 export default function App() {
   const [products, setProducts] = useState(sampleProducts);
   const [cart, setCart] = useState(readSavedCart);
+  const [user, setUser] = useState(readSavedUser);
   const [reviews, setReviews] = useState(sampleReviews);
   const [apiError, setApiError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -314,9 +332,14 @@ export default function App() {
     setCart((currentCart) => currentCart.map((item) => item.id === productId ? { ...item, quantity } : item));
   }
 
+  function handleLogout() {
+    localStorage.removeItem('shopora-user');
+    setUser(null);
+  }
+
   return (
     <>
-      <Navbar cartCount={cartCount} />
+      <Navbar cartCount={cartCount} user={user} onLogout={handleLogout} />
       <main>
         <Hero />
         <div className="container pt-4">

@@ -24,7 +24,7 @@
           <li class="nav-item"><a class="nav-link" href="add-product.html">Add Product</a></li>
         </ul>
         <ul class="navbar-nav">
-          <li class="nav-item"><a class="nav-link" href="cart.html">Cart <span class="badge bg-warning text-dark">3</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="cart.html">Cart <span id="nav-cart-count" class="badge bg-warning text-dark">0</span></a></li>
           <li class="nav-item"><a class="nav-link" href="login.html">Login</a></li>
           <li class="nav-item"><a class="nav-link" href="signup.html">Sign up</a></li>
         </ul>
@@ -38,46 +38,45 @@
     <p class="text-muted-shop mb-4">Enter your delivery details to place the order.</p>
 
     <div class="row g-4">
-
-      <!-- Delivery form -->
       <div class="col-lg-8">
         <div class="card card-shop p-4">
           <h5 class="mb-3">Delivery details</h5>
-          <form>
+          <div id="checkout-alert" class="alert d-none" role="alert"></div>
+          <form id="checkout-form">
             <div class="row g-3">
               <div class="col-md-6">
-                <label class="form-label">Full name</label>
-                <input type="text" class="form-control" placeholder="Enter your name">
+                <label class="form-label" for="customer-name">Full name</label>
+                <input id="customer-name" type="text" class="form-control" placeholder="Enter your name" required>
               </div>
               <div class="col-md-6">
-                <label class="form-label">Phone</label>
-                <input type="tel" class="form-control" placeholder="03XX XXXXXXX">
+                <label class="form-label" for="customer-phone">Phone</label>
+                <input id="customer-phone" type="tel" class="form-control" placeholder="03XX XXXXXXX" required>
               </div>
               <div class="col-12">
-                <label class="form-label">Email</label>
-                <input type="email" class="form-control" placeholder="Enter your email">
+                <label class="form-label" for="customer-email">Email</label>
+                <input id="customer-email" type="email" class="form-control" placeholder="Enter your email" required>
               </div>
               <div class="col-12">
-                <label class="form-label">Address</label>
-                <input type="text" class="form-control" placeholder="House no, street, area">
+                <label class="form-label" for="customer-address">Address</label>
+                <input id="customer-address" type="text" class="form-control" placeholder="House no, street, area" required>
               </div>
               <div class="col-md-6">
-                <label class="form-label">City</label>
-                <input type="text" class="form-control" placeholder="City">
+                <label class="form-label" for="customer-city">City</label>
+                <input id="customer-city" type="text" class="form-control" placeholder="City" required>
               </div>
               <div class="col-md-6">
-                <label class="form-label">Postal code</label>
-                <input type="text" class="form-control" placeholder="Postal code">
+                <label class="form-label" for="customer-postal">Postal code</label>
+                <input id="customer-postal" type="text" class="form-control" placeholder="Postal code" required>
               </div>
             </div>
 
             <h5 class="mt-4 mb-3">Payment method</h5>
             <div class="form-check mb-2">
-              <input class="form-check-input" type="radio" name="payment" id="cod" checked>
+              <input class="form-check-input" type="radio" name="payment" id="cod" value="cash_on_delivery" checked>
               <label class="form-check-label" for="cod">Cash on delivery</label>
             </div>
             <div class="form-check mb-4">
-              <input class="form-check-input" type="radio" name="payment" id="card">
+              <input class="form-check-input" type="radio" name="payment" id="card" value="card">
               <label class="form-check-label" for="card">Debit / credit card</label>
             </div>
 
@@ -86,19 +85,15 @@
         </div>
       </div>
 
-      <!-- Order summary -->
       <div class="col-lg-4">
         <div class="card card-shop p-4">
           <h5 class="mb-3">Your order</h5>
-          <div class="d-flex justify-content-between mb-2"><span>Wireless Headphones x 1</span><span>Rs. 4,500</span></div>
-          <div class="d-flex justify-content-between mb-2"><span>Smart Watch x 2</span><span>Rs. 13,000</span></div>
-          <div class="d-flex justify-content-between mb-2"><span>Travel Backpack x 1</span><span>Rs. 3,200</span></div>
-          <div class="d-flex justify-content-between mb-2"><span>Shipping</span><span>Rs. 200</span></div>
+          <div id="order-items-summary"></div>
+          <div class="d-flex justify-content-between mb-2"><span>Shipping</span><span id="order-shipping">Rs. 0</span></div>
           <hr>
-          <div class="d-flex justify-content-between fw-bold"><span>Total</span><span class="price">Rs. 20,900</span></div>
+          <div class="d-flex justify-content-between fw-bold"><span>Total</span><span id="order-total" class="price">Rs. 0</span></div>
         </div>
       </div>
-
     </div>
   </div>
 
@@ -107,7 +102,92 @@
     <div class="container">&copy; 2026 Shopora. University project.</div>
   </footer>
 
-  <!-- Bootstrap JS: only needed for the mobile menu button -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="/config.js"></script>
+  <script>
+    function formatPrice(val) {
+      return `Rs. ${Number(val).toLocaleString('en-PK')}`;
+    }
+
+    function getApiBase() {
+      const raw = (window.__API_URL__ || '/api').trim().replace(/\/+$/, '');
+      if (!raw || raw === '/api') return '/api';
+      return raw.endsWith('/api') ? raw : `${raw}/api`;
+    }
+
+    const cart = JSON.parse(localStorage.getItem('shopora-cart') || '[]');
+    const savedUser = JSON.parse(localStorage.getItem('shopora-user') || 'null');
+    document.getElementById('nav-cart-count').textContent = cart.reduce((s, i) => s + (i.quantity || 1), 0);
+
+    if (savedUser) {
+      if (savedUser.fullName) document.getElementById('customer-name').value = savedUser.fullName;
+      if (savedUser.email) document.getElementById('customer-email').value = savedUser.email;
+    }
+
+    const summaryEl = document.getElementById('order-items-summary');
+    let subtotal = 0;
+    if (!cart.length) {
+      summaryEl.innerHTML = '<p class="text-muted-shop">Your cart is empty.</p>';
+    } else {
+      cart.forEach((item) => {
+        const line = Number(item.price) * Number(item.quantity || 1);
+        subtotal += line;
+        const row = document.createElement('div');
+        row.className = 'd-flex justify-content-between mb-2';
+        row.innerHTML = `<span></span><span>${formatPrice(line)}</span>`;
+        row.firstElementChild.textContent = `${item.name} x ${item.quantity || 1}`;
+        summaryEl.appendChild(row);
+      });
+    }
+    const shipping = cart.length && subtotal < 5000 ? 200 : 0;
+    document.getElementById('order-shipping').textContent = formatPrice(shipping);
+    document.getElementById('order-total').textContent = formatPrice(subtotal + shipping);
+
+    const form = document.getElementById('checkout-form');
+    const alertBox = document.getElementById('checkout-alert');
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    function showAlert(type, text) {
+      alertBox.className = `alert alert-${type}`;
+      alertBox.textContent = text;
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!cart.length) {
+        showAlert('danger', 'Your cart is empty. Add products before placing an order.');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Placing order...';
+
+      try {
+        const paymentMethod = document.querySelector('input[name="payment"]:checked')?.value || 'cash_on_delivery';
+        const res = await axios.post(`${getApiBase()}/orders`, {
+          userId: savedUser?.id || null,
+          customerName: document.getElementById('customer-name').value.trim(),
+          phone: document.getElementById('customer-phone').value.trim(),
+          email: document.getElementById('customer-email').value.trim(),
+          address: document.getElementById('customer-address').value.trim(),
+          city: document.getElementById('customer-city').value.trim(),
+          postalCode: document.getElementById('customer-postal').value.trim(),
+          paymentMethod,
+          items: cart,
+        });
+        localStorage.removeItem('shopora-cart');
+        document.getElementById('nav-cart-count').textContent = '0';
+        form.reset();
+        showAlert('success', `Order #${res.data.order.id} placed successfully! Total: ${formatPrice(res.data.order.total)}.`);
+      } catch (error) {
+        const msg = error.response?.data?.message;
+        showAlert('danger', Array.isArray(msg) ? msg.join(', ') : msg || 'Could not place order.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Place order';
+      }
+    });
+  </script>
 </body>
 </html>

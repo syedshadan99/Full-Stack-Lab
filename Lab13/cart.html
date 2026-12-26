@@ -24,7 +24,7 @@
           <li class="nav-item"><a class="nav-link" href="add-product.html">Add Product</a></li>
         </ul>
         <ul class="navbar-nav">
-          <li class="nav-item"><a class="nav-link" href="cart.html">Cart <span class="badge bg-warning text-dark">3</span></a></li>
+          <li class="nav-item"><a class="nav-link active" href="cart.html">Cart <span id="nav-cart-count" class="badge bg-warning text-dark">0</span></a></li>
           <li class="nav-item"><a class="nav-link" href="login.html">Login</a></li>
           <li class="nav-item"><a class="nav-link" href="signup.html">Sign up</a></li>
         </ul>
@@ -38,8 +38,6 @@
     <p class="text-muted-shop mb-4">Change the quantity or remove items.</p>
 
     <div class="row g-4">
-
-      <!-- Cart table -->
       <div class="col-lg-8">
         <div class="card card-shop p-3">
           <div class="table-responsive">
@@ -53,59 +51,26 @@
                   <th></th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
-                  <td>
-                    <img src="https://placehold.co/70x70/9fc5c4/22313a?text=H" class="rounded me-2" alt="">
-                    Wireless Headphones
-                  </td>
-                  <td>Rs. 4,500</td>
-                  <td><input type="number" class="form-control" value="1" min="1"></td>
-                  <td class="price">Rs. 4,500</td>
-                  <td><button class="btn btn-sm btn-outline-danger">Remove</button></td>
-                </tr>
-                <tr>
-                  <td>
-                    <img src="https://placehold.co/70x70/f2cf9a/22313a?text=W" class="rounded me-2" alt="">
-                    Smart Watch
-                  </td>
-                  <td>Rs. 6,500</td>
-                  <td><input type="number" class="form-control" value="2" min="1"></td>
-                  <td class="price">Rs. 13,000</td>
-                  <td><button class="btn btn-sm btn-outline-danger">Remove</button></td>
-                </tr>
-                <tr>
-                  <td>
-                    <img src="https://placehold.co/70x70/b8c7e0/22313a?text=B" class="rounded me-2" alt="">
-                    Travel Backpack
-                  </td>
-                  <td>Rs. 3,200</td>
-                  <td><input type="number" class="form-control" value="1" min="1"></td>
-                  <td class="price">Rs. 3,200</td>
-                  <td><button class="btn btn-sm btn-outline-danger">Remove</button></td>
-                </tr>
-              </tbody>
+              <tbody id="cart-tbody"></tbody>
             </table>
           </div>
           <div class="d-flex justify-content-between mt-3">
             <a href="index.html#products" class="btn btn-outline-secondary">Continue shopping</a>
-            <button class="btn btn-accent">Update cart</button>
+            <button id="clear-cart-btn" type="button" class="btn btn-outline-danger">Clear cart</button>
           </div>
         </div>
       </div>
 
-      <!-- Order summary -->
       <div class="col-lg-4">
         <div class="card card-shop p-4">
           <h5 class="mb-3">Order summary</h5>
-          <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><span>Rs. 20,700</span></div>
-          <div class="d-flex justify-content-between mb-2"><span>Shipping</span><span>Rs. 200</span></div>
+          <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><span id="summary-subtotal">Rs. 0</span></div>
+          <div class="d-flex justify-content-between mb-2"><span>Shipping</span><span id="summary-shipping">Rs. 0</span></div>
           <hr>
-          <div class="d-flex justify-content-between fw-bold mb-3"><span>Total</span><span class="price">Rs. 20,900</span></div>
-          <a href="checkout.html" class="btn btn-shop w-100">Proceed to checkout</a>
+          <div class="d-flex justify-content-between fw-bold mb-3"><span>Total</span><span id="summary-total" class="price">Rs. 0</span></div>
+          <a id="checkout-btn" href="checkout.html" class="btn btn-shop w-100">Proceed to checkout</a>
         </div>
       </div>
-
     </div>
   </div>
 
@@ -114,7 +79,81 @@
     <div class="container">&copy; 2026 Shopora. University project.</div>
   </footer>
 
-  <!-- Bootstrap JS: only needed for the mobile menu button -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    function formatPrice(val) {
+      return `Rs. ${Number(val).toLocaleString('en-PK')}`;
+    }
+
+    function readCart() {
+      try {
+        const items = JSON.parse(localStorage.getItem('shopora-cart') || '[]');
+        return Array.isArray(items) ? items : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCart(items) {
+      localStorage.setItem('shopora-cart', JSON.stringify(items));
+      renderCart();
+    }
+
+    function renderCart() {
+      const items = readCart();
+      const tbody = document.getElementById('cart-tbody');
+      const totalCount = items.reduce((s, i) => s + Number(i.quantity || 1), 0);
+      document.getElementById('nav-cart-count').textContent = totalCount;
+
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted-shop">Your cart is empty. <a href="index.html#products">Browse products</a></td></tr>';
+        document.getElementById('summary-subtotal').textContent = formatPrice(0);
+        document.getElementById('summary-shipping').textContent = formatPrice(0);
+        document.getElementById('summary-total').textContent = formatPrice(0);
+        document.getElementById('checkout-btn').classList.add('disabled');
+        return;
+      }
+
+      document.getElementById('checkout-btn').classList.remove('disabled');
+      tbody.innerHTML = '';
+      let subtotal = 0;
+
+      items.forEach((item) => {
+        const qty = Number(item.quantity || 1);
+        const price = Number(item.price || 0);
+        const lineTotal = qty * price;
+        subtotal += lineTotal;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>
+            <img src="${item.imageUrl || item.image_url || 'https://placehold.co/70x70/e0e7e5/22313a?text=Item'}" class="rounded me-2" style="width:52px;height:52px;object-fit:cover" alt="">
+            <span></span>
+          </td>
+          <td>${formatPrice(price)}</td>
+          <td><input type="number" class="form-control qty-input" value="${qty}" min="1"></td>
+          <td class="price">${formatPrice(lineTotal)}</td>
+          <td><button type="button" class="btn btn-sm btn-outline-danger remove-btn">Remove</button></td>
+        `;
+        tr.querySelector('span').textContent = item.name;
+        tr.querySelector('.qty-input').addEventListener('change', (e) => {
+          const nextQty = Math.max(1, parseInt(e.target.value, 10) || 1);
+          saveCart(readCart().map((c) => String(c.id) === String(item.id) ? { ...c, quantity: nextQty } : c));
+        });
+        tr.querySelector('.remove-btn').addEventListener('click', () => {
+          saveCart(readCart().filter((c) => String(c.id) !== String(item.id)));
+        });
+        tbody.appendChild(tr);
+      });
+
+      const shipping = subtotal < 5000 ? 200 : 0;
+      document.getElementById('summary-subtotal').textContent = formatPrice(subtotal);
+      document.getElementById('summary-shipping').textContent = formatPrice(shipping);
+      document.getElementById('summary-total').textContent = formatPrice(subtotal + shipping);
+    }
+
+    document.getElementById('clear-cart-btn').addEventListener('click', () => saveCart([]));
+    renderCart();
+  </script>
 </body>
 </html>

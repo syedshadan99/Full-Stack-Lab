@@ -24,9 +24,9 @@
           <li class="nav-item"><a class="nav-link" href="add-product.html">Add Product</a></li>
         </ul>
         <ul class="navbar-nav">
-          <li class="nav-item"><a class="nav-link" href="cart.html">Cart <span class="badge bg-warning text-dark">3</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="cart.html">Cart <span id="nav-cart-count" class="badge bg-warning text-dark">0</span></a></li>
           <li class="nav-item"><a class="nav-link" href="login.html">Login</a></li>
-          <li class="nav-item"><a class="nav-link" href="signup.html">Sign up</a></li>
+          <li class="nav-item"><a class="nav-link active" href="signup.html">Sign up</a></li>
         </ul>
       </div>
     </div>
@@ -39,22 +39,23 @@
         <div class="card card-shop p-4">
           <h3 class="section-title text-center">Create account</h3>
           <p class="text-center text-muted-shop mb-4">Sign up to start shopping.</p>
-          <form>
+          <div id="signup-alert" class="alert d-none" role="alert"></div>
+          <form id="signup-form">
             <div class="mb-3">
-              <label class="form-label">Full name</label>
-              <input type="text" class="form-control" placeholder="Enter your name">
+              <label class="form-label" for="full-name">Full name</label>
+              <input id="full-name" type="text" class="form-control" placeholder="Enter your name" required>
             </div>
             <div class="mb-3">
-              <label class="form-label">Email</label>
-              <input type="email" class="form-control" placeholder="Enter your email">
+              <label class="form-label" for="email">Email</label>
+              <input id="email" type="email" class="form-control" placeholder="Enter your email" required>
             </div>
             <div class="mb-3">
-              <label class="form-label">Password</label>
-              <input type="password" class="form-control" placeholder="Create a password">
+              <label class="form-label" for="password">Password</label>
+              <input id="password" type="password" class="form-control" placeholder="At least 6 characters" minlength="6" required>
             </div>
             <div class="mb-3">
-              <label class="form-label">Confirm password</label>
-              <input type="password" class="form-control" placeholder="Type password again">
+              <label class="form-label" for="confirm-password">Confirm password</label>
+              <input id="confirm-password" type="password" class="form-control" placeholder="Type password again" minlength="6" required>
             </div>
             <button type="submit" class="btn btn-shop w-100">Sign up</button>
           </form>
@@ -69,7 +70,56 @@
     <div class="container">&copy; 2026 Shopora. University project.</div>
   </footer>
 
-  <!-- Bootstrap JS: only needed for the mobile menu button -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="/config.js"></script>
+  <script>
+    const cart = JSON.parse(localStorage.getItem('shopora-cart') || '[]');
+    document.getElementById('nav-cart-count').textContent = cart.reduce((s, i) => s + (i.quantity || 1), 0);
+
+    function getApiBase() {
+      const raw = (window.__API_URL__ || '/api').trim().replace(/\/+$/, '');
+      if (!raw || raw === '/api') return '/api';
+      return raw.endsWith('/api') ? raw : `${raw}/api`;
+    }
+
+    const form = document.getElementById('signup-form');
+    const alertBox = document.getElementById('signup-alert');
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    function showAlert(type, text) {
+      alertBox.className = `alert alert-${type}`;
+      alertBox.textContent = text;
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const fullName = document.getElementById('full-name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const confirmPassword = document.getElementById('confirm-password').value;
+
+      if (password !== confirmPassword) {
+        showAlert('danger', 'Passwords do not match.');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating account...';
+
+      try {
+        const res = await axios.post(`${getApiBase()}/auth/signup`, { fullName, email, password });
+        localStorage.setItem('shopora-user', JSON.stringify(res.data.user));
+        showAlert('success', 'Account created! Redirecting to store...');
+        setTimeout(() => { window.location.href = 'index.html'; }, 1000);
+      } catch (error) {
+        const msg = error.response?.data?.message;
+        showAlert('danger', Array.isArray(msg) ? msg.join(', ') : msg || 'Sign up failed. Please try again.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign up';
+      }
+    });
+  </script>
 </body>
 </html>
