@@ -12,8 +12,15 @@ async function bootstrap() {
   }
 
   const app = await NestFactory.create(AppModule);
+  const rawCorsOrigin = (process.env.CORS_ORIGIN || '').trim();
+  const corsOrigins = rawCorsOrigin
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  const allowAllOrigins = !corsOrigins.length || corsOrigins.includes('*');
+
   app.enableCors({
-    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : true,
+    origin: allowAllOrigins ? true : corsOrigins,
   });
   app.setGlobalPrefix('api');
 
