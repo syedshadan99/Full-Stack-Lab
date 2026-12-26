@@ -6,7 +6,15 @@ export class DatabaseService implements OnModuleDestroy {
   private readonly pool: Pool;
 
   constructor() {
-    this.pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const connectionString = process.env.DATABASE_URL;
+    const useSsl =
+      connectionString?.includes('sslmode=require') ||
+      process.env.PGSSLMODE === 'require';
+
+    this.pool = new Pool({
+      connectionString,
+      ssl: useSsl ? { rejectUnauthorized: false } : undefined,
+    });
   }
 
   query<Row extends QueryResultRow = QueryResultRow>(

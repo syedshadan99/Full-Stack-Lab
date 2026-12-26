@@ -17,10 +17,6 @@ on:
       - ".github/workflows/lab13-ci-cd.yml"
   workflow_dispatch:
 
-env:
-  IMAGE_REGISTRY: ghcr.io
-  APP_IMAGE: ${{ github.repository }}/lab13-shopora
-
 jobs:
   build_and_test:
     name: Build & Integration Test
@@ -56,10 +52,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build server and client
+      - name: Build backend and frontend
         run: npm run build
 
-      - name: Initialize DB and verify API endpoints
+      - name: Initialize DB and verify backend API
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shopora
           PORT: "3000"
@@ -76,10 +72,9 @@ jobs:
           done
           curl -fsS http://localhost:3000/api/health
           curl -fsS http://localhost:3000/api/products
-          curl -fsS http://localhost:3000/ >/dev/null
 
   verify_docker_compose:
-    name: Verify Docker Compose Stack
+    name: Verify Multi-Container Compose Stack
     needs: build_and_test
     runs-on: ubuntu-latest
     defaults:
@@ -89,27 +84,35 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Boot Compose services
+      - name: Boot db, backend, and frontend containers
         run: docker compose up -d --build --wait
 
-      - name: Check containerized endpoints
+      - name: Check backend and frontend endpoints
         run: |
           curl -fsS http://localhost:3000/api/health
           curl -fsS http://localhost:3000/api/products
-          curl -fsS http://localhost:3000/ >/dev/null
+          curl -fsS http://localhost:8080/ >/dev/null
+          curl -fsS http://localhost:8080/config.js
 
       - name: Tear down Compose services
         if: always()
         run: docker compose down -v
 
-  publish_image:
-    name: Publish Container Image
+  publish_images:
+    name: Publish Backend & Frontend Images
     needs: [build_and_test, verify_docker_compose]
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    strategy:
+      matrix:
+        include:
+          - service: backend
+            dockerfile: ./Lab13/Dockerfile.backend
+          - service: frontend
+            dockerfile: ./Lab13/Dockerfile.frontend
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -117,31 +120,39 @@ jobs:
       - name: Prepare Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Authenticate with GHCR
+      - name: Login to Docker Hub (if configured)
+        if: secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != ''
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.IMAGE_REGISTRY }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Login to GHCR (fallback)
+        if: secrets.DOCKERHUB_USERNAME == '' || secrets.DOCKERHUB_TOKEN == ''
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Compute image tags
-        id: tags
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_REGISTRY }}/${{ env.APP_IMAGE }}
-          tags: |
-            type=sha,prefix=sha-
-            type=ref,event=branch
-            type=raw,value=latest,enable={{is_default_branch}}
+      - name: Set image name
+        id: meta
+        run: |
+          if [ -n "${{ secrets.DOCKERHUB_USERNAME }}" ] && [ -n "${{ secrets.DOCKERHUB_TOKEN }}" ]; then
+            echo "image=${{ secrets.DOCKERHUB_USERNAME }}/shopora-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+          else
+            REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+            echo "image=ghcr.io/${REPO_LOWER}/shopora-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Build and push image
+      - name: Build and push ${{ matrix.service }}
         uses: docker/build-push-action@v6
         with:
           context: ./Lab13
-          file: ./Lab13/Dockerfile
+          file: ${{ matrix.dockerfile }}
           push: true
-          tags: ${{ steps.tags.outputs.tags }}
-          labels: ${{ steps.tags.outputs.labels }}
+          tags: |
+            ${{ steps.meta.outputs.image }}:latest
+            ${{ steps.meta.outputs.image }}:sha-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
