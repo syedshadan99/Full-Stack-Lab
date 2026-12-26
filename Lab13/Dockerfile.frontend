@@ -18,6 +18,7 @@ RUN npm run build:client
 FROM nginx:alpine AS production
 
 COPY --from=builder /app/public /usr/share/nginx/html
+COPY add-product.html cart.html checkout.html login.html signup.html style.css /usr/share/nginx/html/
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY frontend-entrypoint.sh /docker-entrypoint.d/40-runtime-config.sh
 

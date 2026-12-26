@@ -92,10 +92,17 @@
   <!-- Bootstrap JS: only needed for the mobile menu button -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="/config.js"></script>
   <script>
     const form = document.getElementById('add-product-form');
     const message = document.getElementById('form-message');
     const submitButton = form.querySelector('button[type="submit"]');
+
+    function getApiBase() {
+      const raw = (window.__API_URL__ || '/api').trim().replace(/\/+$/, '');
+      if (!raw || raw === '/api') return '/api';
+      return raw.endsWith('/api') ? raw : `${raw}/api`;
+    }
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -103,7 +110,7 @@
       submitButton.disabled = true;
 
       try {
-        await axios.post('/api/products', {
+        await axios.post(`${getApiBase()}/products`, {
           name: document.getElementById('product-name').value.trim(),
           price: Number(document.getElementById('product-price').value),
           category: document.getElementById('product-category').value,
